@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICF-SL Facility Type Extractor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { margin: 0; padding: 20px; background-color: #ffffff; font-family: 'Oswald', Arial, sans-serif; color: #000000; font-weight: 500; }
+        .page-container { width: 100%; max-width: 1200px; margin: 0 auto; }
+        .page-header { background-color: #004080; color: #ffffff; padding: 25px 30px; text-align: center; margin-bottom: 15px; border-radius: 8px 8px 0 0; }
+        .logo-row { display: flex; justify-content: center; align-items: center; gap: 30px; margin-bottom: 15px; }
+        .logo-box { background: #ffffff; border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; }
+        .logo-box img { width: 100px; height: auto; border-radius: 6px; }
+        .page-header h3 { margin: 12px 0 5px; font-size: 14px; font-weight: 700; letter-spacing: 1px; color: #ffffff; }
+        .page-header .tagline { margin: 0; font-size: 10px; font-weight: 500; color: #ffffff; }
+        .page-header h1 { margin: 20px 0 10px; font-size: 24px; font-weight: 700; color: #ffffff; letter-spacing: 1px; }
+        .page-header .subtitle { font-size: 14px; color: #ffffff; font-weight: 500; }
+        .content-card { border: 4px double #004080; border-radius: 12px; padding: 12px; background-color: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        .content-inner { padding: 20px; }
+        
+        .section-header { background-color: #004080; color: #ffffff; padding: 15px 20px; margin-bottom: 20px; border-radius: 6px; display: flex; align-items: center; gap: 15px; }
+        .section-icon { background: #ffffff; color: #004080; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
+        .section-title { font-size: 18px; font-weight: 700; }
+        
+        .upload-box { background: #f8f9fa; padding: 2rem; border-radius: 8px; border: 3px dashed #004080; text-align: center; cursor: pointer; transition: all 0.3s; margin-bottom: 20px; }
+        .upload-box:hover { background: #e7f3ff; }
+        .upload-box.loaded { border-style: solid; border-color: #28a745; background: #d4edda; }
+        .upload-box h4 { color: #004080; margin-bottom: 0.5rem; font-size: 16px; }
+        .upload-box p { font-size: 12px; color: #666; }
+        .upload-box input { display: none; }
+        .upload-status { font-size: 13px; font-weight: 700; margin-top: 10px; }
+        .upload-status.success { color: #28a745; }
+        
+        .btn { padding: 12px 20px; border: 2px solid #004080; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; text-transform: uppercase; font-family: 'Oswald', Arial, sans-serif; transition: all 0.2s; margin: 4px; }
+        .btn:hover { transform: translateY(-1px); }
+        .btn-primary { background: #004080; color: #fff; }
+        .btn-primary:hover { background: #003366; }
+        .btn-success { background: #28a745; border-color: #28a745; color: #fff; }
+        .btn-success:hover { background: #1e7e34; }
+        .btn-info { background: #17a2b8; border-color: #17a2b8; color: #fff; }
+        .btn-info:hover { background: #138496; }
+        
+        .alert { padding: 12px 16px; border-radius: 6px; margin: 15px 0; font-weight: 500; }
+        .alert-success { background: #d4edda; border: 2px solid #28a745; color: #155724; }
+        .alert-error { background: #f8d7da; border: 2px solid #dc3545; color: #721c24; }
+        .alert-info { background: #e7f3ff; border: 2px solid #004080; color: #004080; }
+        .alert-warning { background: #fff3cd; border: 2px solid #ffc107; color: #856404; }
+        
+        .hidden { display: none !important; }
+        
+        .config-box { background: #f8f9fa; padding: 20px; border-radius: 8px; border: 2px solid #dee2e6; margin: 15px 0; }
+        .config-box h4 { color: #004080; margin-bottom: 15px; font-size: 15px; font-weight: 700; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 700; color: #004080; font-size: 13px; }
+        .form-control { width: 100%; padding: 10px 12px; border: 2px solid #dee2e6; border-radius: 6px; font-size: 13px; background: #ffffff; color: #000; font-family: 'Oswald', Arial, sans-serif; font-weight: 500; }
+        .form-control:focus { outline: none; border-color: #004080; }
+        
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+        
+        .data-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 15px; }
+        .data-table th { background: #004080; color: #fff; padding: 12px 10px; text-align: left; font-weight: 700; position: sticky; top: 0; }
+        .data-table td { padding: 10px; border-bottom: 1px solid #dee2e6; }
+        .data-table tr:nth-child(even) { background-color: #f8f9fa; }
+        .data-table tr:hover { background-color: #e7f3ff; }
+        .new-col { background-color: #d4edda !important; font-weight: 700; color: #155724; }
+        .data-table th.new-col { background: #28a745; }
+        
+        .table-container { max-height: 400px; overflow-y: auto; border: 2px solid #dee2e6; border-radius: 8px; margin-top: 15px; }
+        
+        .button-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 20px; }
+        
+        .page-footer { background: linear-gradient(135deg, #004080 0%, #0066cc 100%); color: #ffffff; padding: 25px 30px; text-align: center; font-size: 13px; line-height: 1.7; border-radius: 0 0 12px 12px; }
+        .page-footer p { margin: 6px 0 0; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="page-container">
+        <!-- Header with Logo -->
+        <div class="page-header">
+            <div class="logo-row">
+                <div class="logo-box">
+                    <img src="https://github.com/mohamedsillahkanu/gdp-dashboard-2/raw/6c7463b0d5c3be150aafae695a4bcbbd8aeb1499/ICF-SL.jpg" alt="ICF-SL Logo">
+                </div>
+            </div>
+            <h3>INFORMATICS CONSULTANCY FIRM - SIERRA LEONE</h3>
+            <p class="tagline">Health Information Systems Excellence</p>
+            <h1>📋 FACILITY TYPE EXTRACTOR</h1>
+            <p class="subtitle">Extract the last word from facility names into a new "Type" column</p>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="content-card">
+            <div class="content-inner">
+                <!-- Alert Container -->
+                <div id="alertContainer"></div>
+                
+                <!-- Step 1: Upload -->
+                <div class="section-header">
+                    <div class="section-icon">1</div>
+                    <span class="section-title">Upload Your Data</span>
+                </div>
+                
+                <div class="upload-box" id="uploadBox" onclick="document.getElementById('fileInput').click()">
+                    <h4>📁 Click to Upload File</h4>
+                    <p>Supports Excel (.xlsx, .xls) or CSV files</p>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFileUpload(event)">
+                    <div id="uploadStatus" class="upload-status"></div>
+                </div>
+                
+                <!-- Step 2: Configure -->
+                <div id="configSection" class="hidden">
+                    <div class="section-header">
+                        <div class="section-icon">2</div>
+                        <span class="section-title">Configure Extraction</span>
+                    </div>
+                    
+                    <div class="config-box">
+                        <h4>⚙️ Settings</h4>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Select column with facility names:</label>
+                                <select id="columnSelect" class="form-control">
+                                    <option value="">-- Select Column --</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>New column name for extracted type:</label>
+                                <input type="text" id="newColumnName" class="form-control" value="Facility_Type" placeholder="e.g., Facility_Type">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="button-row">
+                        <button class="btn btn-primary" onclick="processData()">▶️ EXTRACT TYPES</button>
+                    </div>
+                </div>
+                
+                <!-- Step 3: Results -->
+                <div id="resultsSection" class="hidden">
+                    <div class="section-header">
+                        <div class="section-icon">3</div>
+                        <span class="section-title">Results & Download</span>
+                    </div>
+                    
+                    <div id="resultsSummary"></div>
+                    
+                    <div class="table-container">
+                        <table class="data-table" id="resultsTable">
+                            <thead><tr id="tableHeader"></tr></thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="button-row">
+                        <button class="btn btn-success" onclick="downloadExcel()">📥 DOWNLOAD EXCEL</button>
+                        <button class="btn btn-info" onclick="downloadCSV()">📥 DOWNLOAD CSV</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="page-footer">
+            <p style="margin: 0; font-weight: 700;">National Malaria Control Programme</p>
+            <p>Ministry of Health and Sanitation, Sierra Leone</p>
+            <p style="font-size: 10px; margin-top:10px;">© 2025 Informatics Consultancy Firm-Sierra Leone (ICF-SL)</p>
+        </div>
+    </div>
+    
+    <script>
+        let uploadedData = null;
+        let processedData = null;
+        let newColName = 'Facility_Type';
+        
+        function showAlert(message, type = 'info') {
+            const container = document.getElementById('alertContainer');
+            container.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+            if (type === 'success' || type === 'info') {
+                setTimeout(() => { container.innerHTML = ''; }, 4000);
+            }
+        }
+        
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const statusDiv = document.getElementById('uploadStatus');
+            const uploadBox = document.getElementById('uploadBox');
+            statusDiv.innerHTML = '⏳ Loading...';
+            statusDiv.className = 'upload-status';
+            
+            const reader = new FileReader();
+            const isCSV = file.name.toLowerCase().endsWith('.csv');
+            
+            if (isCSV) {
+                reader.onload = function(e) {
+                    Papa.parse(e.target.result, {
+                        header: true,
+                        skipEmptyLines: true,
+                        complete: function(results) {
+                            uploadedData = results.data;
+                            onDataLoaded(file.name);
+                        }
+                    });
+                };
+                reader.readAsText(file);
+            } else {
+                reader.onload = function(e) {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    uploadedData = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+                    onDataLoaded(file.name);
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        }
+        
+        function onDataLoaded(filename) {
+            const statusDiv = document.getElementById('uploadStatus');
+            const uploadBox = document.getElementById('uploadBox');
+            
+            statusDiv.innerHTML = `✅ ${filename} - ${uploadedData.length} rows loaded`;
+            statusDiv.className = 'upload-status success';
+            uploadBox.classList.add('loaded');
+            
+            // Populate column dropdown
+            const columns = Object.keys(uploadedData[0] || {});
+            const select = document.getElementById('columnSelect');
+            select.innerHTML = '<option value="">-- Select Column --</option>';
+            columns.forEach(col => {
+                select.innerHTML += `<option value="${col}">${col}</option>`;
+            });
+            
+            document.getElementById('configSection').classList.remove('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            showAlert('File loaded! Now select the column to extract types from.', 'success');
+        }
+        
+        function processData() {
+            const selectedColumn = document.getElementById('columnSelect').value;
+            newColName = document.getElementById('newColumnName').value || 'Facility_Type';
+            
+            if (!selectedColumn) {
+                showAlert('Please select a column first!', 'warning');
+                return;
+            }
+            
+            // Process: extract last word into new column (insert right after selected column)
+            const columns = Object.keys(uploadedData[0] || {});
+            const colIndex = columns.indexOf(selectedColumn);
+            
+            processedData = uploadedData.map(row => {
+                const newRow = {};
+                columns.forEach((col, idx) => {
+                    newRow[col] = row[col];
+                    // Insert new column right after the selected column
+                    if (idx === colIndex) {
+                        const original = (row[selectedColumn] || '').toString().trim();
+                        const parts = original.split(/\s+/);
+                        const lastWord = parts.length > 0 ? parts[parts.length - 1] : '';
+                        newRow[newColName] = lastWord;
+                    }
+                });
+                return newRow;
+            });
+            
+            displayResults(selectedColumn);
+            showAlert(`✅ Extracted ${processedData.length} types into "${newColName}" column!`, 'success');
+        }
+        
+        function displayResults(selectedColumn) {
+            document.getElementById('resultsSection').classList.remove('hidden');
+            
+            // Count unique types
+            const typeCounts = {};
+            processedData.forEach(row => {
+                const t = row[newColName] || '';
+                typeCounts[t] = (typeCounts[t] || 0) + 1;
+            });
+            const uniqueTypes = Object.keys(typeCounts).length;
+            
+            document.getElementById('resultsSummary').innerHTML = `
+                <div class="alert alert-success">
+                    ✅ <strong>${processedData.length}</strong> rows processed | 
+                    <strong>${uniqueTypes}</strong> unique types extracted | 
+                    New column: "<strong>${newColName}</strong>"
+                </div>
+            `;
+            
+            // Build table
+            const columns = Object.keys(processedData[0] || {});
+            const headerRow = document.getElementById('tableHeader');
+            headerRow.innerHTML = columns.map(c => 
+                `<th class="${c === newColName ? 'new-col' : ''}">${c}</th>`
+            ).join('');
+            
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = processedData.slice(0, 50).map(row => {
+                return `<tr>${columns.map(c => 
+                    `<td class="${c === newColName ? 'new-col' : ''}">${row[c] || ''}</td>`
+                ).join('')}</tr>`;
+            }).join('');
+            
+            if (processedData.length > 50) {
+                tbody.innerHTML += `<tr><td colspan="${columns.length}" style="text-align:center;color:#666;padding:15px;">
+                    Showing 50 of ${processedData.length} rows. Download for full data.
+                </td></tr>`;
+            }
+        }
+        
+        function downloadExcel() {
+            if (!processedData) return;
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.json_to_sheet(processedData);
+            XLSX.utils.book_append_sheet(wb, ws, 'Data');
+            XLSX.writeFile(wb, 'facility_data_with_types.xlsx');
+            showAlert('📥 Excel downloaded!', 'success');
+        }
+        
+        function downloadCSV() {
+            if (!processedData) return;
+            const csv = Papa.unparse(processedData);
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'facility_data_with_types.csv';
+            a.click();
+            showAlert('📥 CSV downloaded!', 'success');
+        }
+    </script>
+</body>
+</html>
